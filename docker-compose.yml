@@ -1,0 +1,76 @@
+version: "3.9"
+
+# All services share one internal network.  nginx resolves upstream names
+# (user_app, api_app, etc.) via Docker's embedded DNS – no 127.0.0.1 needed.
+networks:
+  app_net:
+    driver: bridge
+
+services:
+
+  # ── Node applications ──────────────────────────────────────────────────────
+
+  user_app:
+    build: ./apps/user
+    restart: unless-stopped
+    expose:
+      - "3000"          # internal only – NOT published to the host
+    networks:
+      - app_net
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+
+  api_app:
+    build: ./apps/api
+    restart: unless-stopped
+    expose:
+      - "3001"
+    networks:
+      - app_net
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+
+  bo_app:
+    build: ./apps/bo
+    restart: unless-stopped
+    expose:
+      - "3002"
+    networks:
+      - app_net
+    environment:
+      NODE_ENV: production
+      PORT: "3002"
+
+  affiliate_app:
+    build: ./apps/affiliate
+    restart: unless-stopped
+    expose:
+      - "3003"
+    networks:
+      - app_net
+    environment:
+      NODE_ENV: production
+      PORT: "3003"
+
+  # ── nginx reverse proxy ────────────────────────────────────────────────────
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - user_app
+      - api_app
+      - bo_app
+      - affiliate_app
+    networks:
+      - app_net
+    ports:
+      - "80:80"       # Cloudflare → nginx HTTP (redirect to HTTPS)
+      - "443:443"     # Cloudflare → nginx HTTPS
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/bigslotz.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      # Optional: mount certbot webroot for ACME HTTP-01 challenges
+      # - ./certbot/www:/var/www/certbot:ro
