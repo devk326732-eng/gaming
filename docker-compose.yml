@@ -1,0 +1,74 @@
+version: "3.8"
+
+services:
+  # ─── Node.js Applications ────────────────────────────────
+  user:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/user:/app
+    command: ["node", "server.js"]
+    expose:
+      - "3000"
+    restart: unless-stopped
+    networks:
+      - app_network
+
+  api:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/api:/app
+    command: ["node", "server.js"]
+    expose:
+      - "3001"
+    restart: unless-stopped
+    networks:
+      - app_network
+
+  bo:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/bo:/app
+    command: ["node", "server.js"]
+    expose:
+      - "3002"
+    restart: unless-stopped
+    networks:
+      - app_network
+
+  affiliate:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./apps/affiliate:/app
+    command: ["node", "server.js"]
+    expose:
+      - "3003"
+    restart: unless-stopped
+    networks:
+      - app_network
+
+  # ─── Nginx Reverse Proxy ─────────────────────────────────
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - user
+      - api
+      - bo
+      - affiliate
+    restart: unless-stopped
+    networks:
+      - app_network
+
+networks:
+  app_network:
+    driver: bridge
